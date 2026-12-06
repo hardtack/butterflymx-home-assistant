@@ -44,7 +44,18 @@ _PASSWORD_FIELDS = ("login[password]", "password")
 # The phone sign-in code page (Nov 2026) uses name="code" and
 # autocomplete="one-time-code". The other names are the same idea on a form
 # we have not been shown yet (email two-factor needs a real password).
-_CODE_FIELD_NAMES = {"code", "otp", "verification_code", "one_time_code", "otp_attempt"}
+_CODE_FIELD_NAMES = {
+    "authenticator_code",
+    "code",
+    "mfa_code",
+    "one_time_code",
+    "otp",
+    "otp_attempt",
+    "totp",
+    "totp_code",
+    "verification_code",
+    "verificationcode",
+}
 _INVALID_CODE_TEXT = (
     "invalid verification code",
     "verification code expired",
@@ -203,6 +214,8 @@ class _PendingVerification:
 
 
 def _is_code_input(item: dict[str, Any]) -> bool:
+    if (item.get("type") or "").lower() == "hidden":
+        return False
     name = (item.get("name") or "").strip()
     lowered = name.lower()
     autocomplete = (item.get("autocomplete") or "").lower()
@@ -210,7 +223,7 @@ def _is_code_input(item: dict[str, Any]) -> bool:
         return True
     if lowered in _CODE_FIELD_NAMES:
         return True
-    return lowered.endswith(("[code]", "[otp]", "_code", "_otp"))
+    return lowered.endswith(("[code]", "[otp]", "[totp]", "[verification_code]", "_code", "_otp", "_totp"))
 
 
 def _hidden_fields(form: dict[str, Any], *, skip: set[str]) -> dict[str, str]:
@@ -251,6 +264,8 @@ def _parse_verification_form(page: str, page_url: str = "") -> _VerificationForm
     code_form: dict[str, Any] | None = None
     code_field: str | None = None
     for form in parser.forms:
+        if (form.get("method") or "POST").upper() != "POST":
+            continue
         for item in form["inputs"]:
             if item.get("name") and _is_code_input(item):
                 code_form = form
@@ -658,15 +673,16 @@ class ButterflyMXClient:
             data[pending.code_field] = code
             keep_session = False
             try:
+                page_url = self._absolute_url(pending.action)
                 status, text, headers = await self._request(
                     "POST",
-                    self._absolute_url(pending.action),
+                    page_url,
                     session=session,
                     allow_redirects=False,
                     data=data,
                 )
                 self._raise_for_status(status, text, "Verification")
-                await self._complete_login(session, pending, status, text, headers)
+                await self._complete_login(session, pending, status, text, headers, page_url)
             except (ButterflyMXVerificationRequired, ButterflyMXInvalidVerificationCode):
                 keep_session = True
                 raise
@@ -771,11 +787,12 @@ class ButterflyMXClient:
             if parsed is None:
                 raise ButterflyMXApiError("Could not find authenticity_token or _csrf_token on the login page")
             action, form = parsed
+            page_url = self._absolute_url(action)
 
             _LOGGER.debug("Submitting login form")
             status, text, headers = await self._request(
                 "POST",
-                self._absolute_url(action),
+                page_url,
                 session=session,
                 allow_redirects=False,
                 data=form,
@@ -790,15 +807,16 @@ class ButterflyMXClient:
                 match = re.search(r'location="([^"]+)"', text)
                 if match:
                     _LOGGER.debug("Following Turbo Stream redirect")
+                    page_url = self._absolute_url(html.unescape(match.group(1)))
                     status, text, headers = await self._request(
                         "GET",
-                        self._absolute_url(html.unescape(match.group(1))),
+                        page_url,
                         session=session,
                         allow_redirects=False,
                     )
                     self._raise_for_status(status, text, "Login redirect")
 
-            await self._complete_login(session, pending, status, text, headers)
+            await self._complete_login(session, pending, status, text, headers, page_url)
         except (ButterflyMXVerificationRequired, ButterflyMXInvalidVerificationCode):
             keep_session = True
             loop = asyncio.get_running_loop()
@@ -818,6 +836,7 @@ class ButterflyMXClient:
         status: int,
         text: str,
         headers: Any,
+        page_url: str,
     ) -> None:
         """Follow login redirects. Raise if the page wants a code; return after the token exchange."""
         for _ in range(10):
@@ -828,8 +847,9 @@ class ButterflyMXClient:
             if not location:
                 break
             _LOGGER.debug("Login redirect: HTTP %s to %s", status, urllib.parse.urlparse(location).path)
+            page_url = self._absolute_url(location)
             status, text, headers = await self._request(
-                "GET", self._absolute_url(location), session=session, allow_redirects=False
+                "GET", page_url, session=session, allow_redirects=False
             )
             self._raise_for_status(status, text, "Login redirect")
 
@@ -842,7 +862,7 @@ class ButterflyMXClient:
             await self._exchange_code(session, self._authorization_code(app_redirect, pending.state), pending.verifier)
             return
 
-        form = _parse_verification_form(text)
+        form = _parse_verification_form(text, page_url)
         if form is not None and _page_says_invalid_code(text):
             pending.use_form(form)
             raise self._verification_error(ButterflyMXInvalidVerificationCode, form)

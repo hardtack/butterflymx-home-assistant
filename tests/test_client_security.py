@@ -3,6 +3,7 @@ import asyncio
 import pytest
 
 from custom_components.butterflymx._client import ButterflyMXAuthError, ButterflyMXClient
+from custom_components.butterflymx._client.client import _parse_verification_form
 
 
 @pytest.mark.parametrize(
@@ -36,3 +37,17 @@ async def test_abandoned_verification_closes_accounts_session():
     assert session.closed
     assert client._login_session is None
     assert client._verification_timeout is None
+
+def test_authenticator_code_form_uses_current_page_as_destination():
+    """An authenticator form may omit its action and use a TOTP-specific field."""
+    url = "https://accounts.butterflymx.com/login/totp"
+    form = _parse_verification_form(
+        '<form method="post"><input type="hidden" name="_csrf_token" value="test">'
+        '<input name="totp" type="text"></form>',
+        url,
+    )
+    assert form is not None
+    assert form.action == url
+    assert form.code_field == "totp"
+    assert form.fields == {"_csrf_token": "test"}
+    assert not form.can_resend

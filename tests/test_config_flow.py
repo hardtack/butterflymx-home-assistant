@@ -374,7 +374,7 @@ def test_strings_and_manifest_describe_verification():
     english = json.loads((ROOT / "custom_components/butterflymx/translations/en.json").read_text())
     assert strings == english
     description = strings["config"]["step"]["verify"]["description"]
-    assert description == "Enter the code ButterflyMX just texted you (expires in 2 minutes)."
+    assert description == "Enter the six-digit code from your authenticator app or the text from ButterflyMX."
     assert set(strings["config"]["error"]) >= {"invalid_auth", "cannot_connect", "invalid_code", "verification_expired"}
 
     manifest = json.loads((ROOT / "custom_components/butterflymx/manifest.json").read_text())

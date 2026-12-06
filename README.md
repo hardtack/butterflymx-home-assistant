@@ -1,6 +1,6 @@
 # ButterflyMX Home Assistant Integration
 
-This fork adds SMS verification to sign-in and reauthentication, without adding webhooks.
+This fork adds verification-code support to sign-in and reauthentication, without adding webhooks.
 The bundled MIT-licensed client is based on [Jxck-S/butterflymx-client PR #6](https://github.com/Jxck-S/butterflymx-client/pull/6)
 (commit `08e3b613ef8be8f13ab2f68723fce4867cd8de4c`). The Home Assistant verification flow is based on
 [Jxck-S/butterflymx-home-assistant PR #9](https://github.com/Jxck-S/butterflymx-home-assistant/pull/9).
@@ -35,7 +35,7 @@ The client is bundled with the integration; Home Assistant provides its aiohttp 
 1. Go to **Settings > Devices & Services**.
 2. Click **Add Integration** and search for "ButterflyMX".
 3. Enter your ButterflyMX email and password.
-4. If ButterflyMX texts a verification code, enter it in the next form. A new code may also be required during reauthentication.
+4. If ButterflyMX requests a verification code, enter the code from your authenticator app or SMS in the next form. A new code may also be required during reauthentication.
 
 ## Entities
 
