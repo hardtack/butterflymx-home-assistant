@@ -1,14 +1,14 @@
 {
     "domain": "butterflymx",
     "name": "ButterflyMX",
-    "codeowners": ["@Jxck-S"],
+    "codeowners": [
+        "@Jxck-S"
+    ],
     "config_flow": true,
-    "documentation": "https://github.com/Jxck-S/butterflymx-home-assistant",
+    "documentation": "https://github.com/hardtack/butterflymx-home-assistant",
     "integration_type": "hub",
     "iot_class": "cloud_polling",
-    "issue_tracker": "https://github.com/Jxck-S/butterflymx-home-assistant/issues",
-    "requirements": [
-        "git+https://github.com/Jxck-S/butterflymx-client.git@29347f35e2ca73a94f18a574616bf613490f45d0#egg=butterflymx-client==2.0.0"
-    ],
-    "version": "2.2.0"
+    "issue_tracker": "https://github.com/hardtack/butterflymx-home-assistant/issues",
+    "requirements": [],
+    "version": "2.2.1"
 }

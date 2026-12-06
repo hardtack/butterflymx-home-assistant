@@ -1,4 +1,9 @@
 # ButterflyMX Home Assistant Integration
+
+This fork adds SMS verification to sign-in and reauthentication, without adding webhooks.
+The bundled MIT-licensed client is based on [Jxck-S/butterflymx-client PR #6](https://github.com/Jxck-S/butterflymx-client/pull/6)
+(commit `08e3b613ef8be8f13ab2f68723fce4867cd8de4c`). The Home Assistant verification flow is based on
+[Jxck-S/butterflymx-home-assistant PR #9](https://github.com/Jxck-S/butterflymx-home-assistant/pull/9).
 <img src="assets/logo.png" width="300" />
 
 This integration allows you to control your ButterflyMX access points (doors) and view message/call history from Home Assistant.
@@ -16,7 +21,7 @@ Requires Home Assistant 2026.3 or newer.
 
 ### HACS (recommended)
 1. In HACS, open the menu (⋮) > **Custom repositories**.
-2. Add `https://github.com/Jxck-S/butterflymx-home-assistant` with category **Integration**.
+2. Add `https://github.com/hardtack/butterflymx-home-assistant` with category **Integration**.
 3. Search for **ButterflyMX** in HACS and download it.
 4. Restart Home Assistant.
 
@@ -24,12 +29,13 @@ Requires Home Assistant 2026.3 or newer.
 1. Copy `custom_components/butterflymx` into your Home Assistant `config/custom_components/` directory.
 2. Restart Home Assistant.
 
-Home Assistant installs the [butterflymx-client](https://github.com/Jxck-S/butterflymx-client) library automatically.
+The client is bundled with the integration; Home Assistant provides its aiohttp dependency.
 
 ### Setup
 1. Go to **Settings > Devices & Services**.
 2. Click **Add Integration** and search for "ButterflyMX".
 3. Enter your ButterflyMX email and password.
+4. If ButterflyMX texts a verification code, enter it in the next form. A new code may also be required during reauthentication.
 
 ## Entities
 

@@ -2,13 +2,13 @@ from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from butterflymx import ButterflyMXAuthError, ButterflyMXConnectionError, Door
 from homeassistant.components.lock import LockState
 from homeassistant.const import ATTR_ENTITY_ID, STATE_UNAVAILABLE
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+from custom_components.butterflymx._client import ButterflyMXAuthError, ButterflyMXConnectionError, Door
 from custom_components.butterflymx.const import DOMAIN
 
 

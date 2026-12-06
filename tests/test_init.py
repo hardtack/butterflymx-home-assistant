@@ -1,11 +1,11 @@
 from datetime import timedelta
 
-from butterflymx import ButterflyMXAuthError, ButterflyMXConnectionError
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+from custom_components.butterflymx._client import ButterflyMXAuthError, ButterflyMXConnectionError
 from custom_components.butterflymx.const import CONF_TOKENS, DOMAIN
 
 from .conftest import TOKENS

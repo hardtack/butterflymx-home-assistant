@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from butterflymx import Tenant, TenantOverview
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from ._client import Tenant, TenantOverview
 from .const import DOMAIN
 from .coordinator import ButterflyMXCoordinator
 

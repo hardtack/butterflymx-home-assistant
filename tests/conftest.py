@@ -9,9 +9,9 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from butterflymx import Access, Call, Door, Message, TenantOverview
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.butterflymx._client import Access, Call, Door, Message, TenantOverview
 from custom_components.butterflymx.const import CONF_EMAIL, CONF_PASSWORD, CONF_TOKENS, DOMAIN
 
 EMAIL = "user@example.com"
@@ -54,6 +54,8 @@ def mock_client():
     client = MagicMock()
     client.tokens = TOKENS
     client.login = AsyncMock()
+    client.close = AsyncMock()
+    client.creations = 0
 
     tenant = MagicMock()
     tenant.id = TENANT_ID
@@ -63,6 +65,8 @@ def mock_client():
     client.tenant = tenant
 
     def factory(*args, **kwargs):
+        client.creations += 1
+        client.init_args = args
         client.init_kwargs = kwargs
         return client
 

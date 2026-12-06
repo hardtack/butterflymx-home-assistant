@@ -6,16 +6,23 @@ import contextlib
 import os
 from typing import Any
 
-from butterflymx import (
-    ButterflyMXAuthError,
-    ButterflyMXClient,
-    ButterflyMXError,
-)
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from ._client import (
+    ButterflyMXAuthError,
+    ButterflyMXClient,
+    ButterflyMXError,
+)
+from .auth import (
+    VERIFICATION_EXCEPTIONS,
+    VERIFICATION_MESSAGE,
+    get_pending_verification,
+    pop_pending_verification,
+    stash_pending_verification,
+)
 from .const import CONF_EMAIL, CONF_PASSWORD, CONF_TOKENS
 from .coordinator import ButterflyMXConfigEntry, ButterflyMXCoordinator
 
@@ -24,6 +31,9 @@ PLATFORMS = [Platform.IMAGE, Platform.LOCK, Platform.SENSOR]
 
 async def async_setup_entry(hass: HomeAssistant, entry: ButterflyMXConfigEntry) -> bool:
     """Set up ButterflyMX from a config entry."""
+
+    if get_pending_verification(hass, entry.entry_id) is not None:
+        raise ConfigEntryAuthFailed(VERIFICATION_MESSAGE)
 
     def save_tokens(tokens: dict[str, Any]) -> None:
         hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_TOKENS: tokens})
@@ -38,6 +48,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ButterflyMXConfigEntry) 
 
     try:
         tenants = await client.get_tenants()
+    except VERIFICATION_EXCEPTIONS as err:
+        stash_pending_verification(hass, entry.entry_id, client, err)
+        raise ConfigEntryAuthFailed(VERIFICATION_MESSAGE) from err
     except ButterflyMXAuthError as err:
         raise ConfigEntryAuthFailed(str(err)) from err
     except ButterflyMXError as err:
@@ -58,6 +71,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ButterflyMXConfigEntry) 
 async def async_unload_entry(hass: HomeAssistant, entry: ButterflyMXConfigEntry) -> bool:
     """Unload a config entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ButterflyMXConfigEntry) -> None:
+    """Close an unfinished verification session when its entry is removed."""
+    if pending := pop_pending_verification(hass, entry.entry_id):
+        await pending.client.close()
 
 
 def _remove_file(path: str) -> None:
