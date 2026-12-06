@@ -36,6 +36,8 @@ EXPIRY_BUFFER = 60
 DEFAULT_EXPIRES_IN = 86400
 VERIFICATION_SESSION_TTL = 300
 _REDIRECT_STATUSES = {301, 302, 303, 307, 308}
+_VERIFICATION_PICKER = "/login/two_factor_authentication"
+_LOGIN_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
 # The accounts site has used both names: Rails `authenticity_token`, then the
 # identity service's `_csrf_token`. Field names changed with them.
 _TOKEN_FIELDS = ("authenticity_token", "_csrf_token")
@@ -329,26 +331,21 @@ def _app_redirect_from_page(page: str, redirect_uri: str) -> str | None:
     return None
 
 
-def _describe_page(status: int, text: str) -> str:
-    """A short, value-free summary of an unexpected login page for the error message.
-
-    Form actions and input names only (never input values), plus the title and
-    any visible alert-like text, so a failed login can be diagnosed from logs.
-    """
+def _authenticator_challenge_url(page: str, page_url: str) -> str | None:
+    """Find the same-origin authenticator link on the verification method picker."""
     parser = _LoginFormParser()
-    parser.feed(text)
-    forms = [
-        f"{form['method']} {urllib.parse.urlparse(form['action']).path or '?'}"
-        f"[{','.join(sorted({i.get('name') for i in form['inputs'] if i.get('name')}))}]"
-        for form in parser.forms
-    ]
-    title = re.search(r"<title[^>]*>(.*?)</title>", text, re.I | re.S)
-    visible = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", text)))
-    alerts = re.findall(r"[^.!?]{0,80}(?:error|invalid|incorrect|expired|wrong|try again)[^.!?]{0,80}", visible, re.I)
-    return (
-        f"page HTTP {status}, title={html.unescape(title.group(1).strip()) if title else None!r}, "
-        f"forms={forms}, alerts={[a.strip() for a in alerts[:3]]}"
-    )
+    parser.feed(page)
+    origin = urllib.parse.urlsplit(page_url)
+    for anchor in parser.anchors:
+        candidate = urllib.parse.urljoin(page_url, anchor["href"])
+        target = urllib.parse.urlsplit(candidate)
+        if (target.scheme, target.netloc) != (origin.scheme, origin.netloc):
+            continue
+        if target.path == f"{_VERIFICATION_PICKER}/new" and urllib.parse.parse_qs(target.query).get("type") == [
+            "authenticator_app"
+        ]:
+            return candidate
+    return None
 
 
 def _page_says_invalid_password(text: str) -> bool:
@@ -679,6 +676,7 @@ class ButterflyMXClient:
                     page_url,
                     session=session,
                     allow_redirects=False,
+                    headers={"Origin": self.BASE_URL},
                     data=data,
                 )
                 self._raise_for_status(status, text, "Verification")
@@ -767,7 +765,7 @@ class ButterflyMXClient:
         # unsafe=True so a test server on an IP address can keep the accounts
         # cookie. Hostname cookies (accounts.butterflymx.com) are stored either way.
         session = aiohttp.ClientSession(
-            headers={"User-Agent": self.USER_AGENT},
+            headers={"User-Agent": self.USER_AGENT, "Accept": _LOGIN_ACCEPT},
             cookie_jar=aiohttp.CookieJar(unsafe=True),
         )
         self._login_session = session
@@ -795,6 +793,7 @@ class ButterflyMXClient:
                 page_url,
                 session=session,
                 allow_redirects=False,
+                headers={"Origin": self.BASE_URL},
                 data=form,
             )
             self._raise_for_status(status, text, "Login")
@@ -838,12 +837,24 @@ class ButterflyMXClient:
         headers: Any,
         page_url: str,
     ) -> None:
-        """Follow login redirects. Raise if the page wants a code; return after the token exchange."""
+        """Follow login redirects and the verification picker through to a code or token."""
+        followed_picker = False
         for _ in range(10):
             location = headers.get("Location") if status in _REDIRECT_STATUSES else None
             if location and location.startswith(self.REDIRECT_URI):
                 await self._exchange_code(session, self._authorization_code(location, pending.state), pending.verifier)
                 return
+            if (
+                not location
+                and status == 200
+                and urllib.parse.urlsplit(page_url).path.rstrip("/") == _VERIFICATION_PICKER
+                and not followed_picker
+                and _parse_verification_form(text, page_url) is None
+            ):
+                location = _authenticator_challenge_url(text, page_url)
+                if location is None:
+                    raise ButterflyMXApiError("ButterflyMX did not offer authenticator app verification")
+                followed_picker = True
             if not location:
                 break
             _LOGGER.debug("Login redirect: HTTP %s to %s", status, urllib.parse.urlparse(location).path)
@@ -872,8 +883,8 @@ class ButterflyMXClient:
             raise self._verification_error(ButterflyMXVerificationRequired, form)
         if _page_says_invalid_password(text):
             raise ButterflyMXAuthError("Login failed: invalid email or password")
-        raise ButterflyMXAuthError(
-            f"Login failed: no OAuth redirect received (check email/password); {_describe_page(status, text)}"
+        raise ButterflyMXApiError(
+            f"ButterflyMX did not return an authorization code or verification form (HTTP {status})"
         )
 
     def _pending_verification_required(self) -> ButterflyMXVerificationRequired:

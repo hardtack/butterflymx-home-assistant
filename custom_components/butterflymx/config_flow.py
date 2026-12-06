@@ -126,6 +126,10 @@ class ButterflyMXConfigFlow(ConfigFlow, domain=DOMAIN):
         except ButterflyMXAuthError:
             await self._drop_client()
             return "invalid_auth"
+        except ButterflyMXApiError:
+            _LOGGER.warning("ButterflyMX returned an unexpected sign-in response")
+            await self._drop_client()
+            return "unexpected_login_response"
         except ButterflyMXError as err:
             _LOGGER.warning("ButterflyMX login failed: %s", type(err).__name__)
             await self._drop_client()

@@ -27,6 +27,7 @@
     },
     "error": {
       "invalid_auth": "Invalid email or password.",
+      "unexpected_login_response": "ButterflyMX returned an unexpected sign-in response. Verify that an authenticator app is enabled on your account.",
       "cannot_connect": "Couldn't reach ButterflyMX. Try again later.",
       "invalid_code": "That code wasn't accepted. Check the current code and try again.",
       "verification_expired": "ButterflyMX didn't finish signing in after the code (it may have expired). Sign in again to get a new code; details are in the Home Assistant log."

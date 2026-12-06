@@ -71,7 +71,11 @@ async def test_user_flow_creates_entry_with_tokens(hass, mock_client):
 
 @pytest.mark.parametrize(
     ("error", "key"),
-    [(ButterflyMXAuthError("bad"), "invalid_auth"), (ButterflyMXConnectionError("down"), "cannot_connect")],
+    [
+        (ButterflyMXAuthError("bad"), "invalid_auth"),
+        (ButterflyMXApiError("unexpected"), "unexpected_login_response"),
+        (ButterflyMXConnectionError("down"), "cannot_connect"),
+    ],
 )
 async def test_user_flow_errors_then_recovers(hass, mock_client, error, key):
     mock_client.login.side_effect = error
